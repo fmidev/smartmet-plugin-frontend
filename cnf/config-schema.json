@@ -1,0 +1,66 @@
+{
+  "schema": "smartmet-config-schema/1",
+  "module": "plugins.frontend",
+  "package": "smartmet-plugin-frontend",
+  "format": "libconfig",
+  "doc": "Frontend plugin: forwards requests to the backends found by the Sputnik engine, caches their responses, and serves the cluster /admin requests.",
+  "defs": {
+    "size": {
+      "type": "oneOf",
+      "hostOverride": true,
+      "doc": "Bytes: an integer, or a string with an optional binary unit such as \"100G\".",
+      "options": [
+        { "type": "int", "min": 0, "rangeLevel": "error" },
+        { "type": "int64", "min": 0, "rangeLevel": "error" },
+        { "type": "string", "format": "size" }
+      ]
+    },
+    "legacyCache": {
+      "type": "group",
+      "deprecated": "merged into response_cache since smartmet-plugin-frontend 26.7.14; read only when response_cache is not set (sizes are summed)",
+      "settings": {
+        "memory_bytes": { "$ref": "size", "default": 0 },
+        "filesystem_bytes": { "$ref": "size", "default": 0 },
+        "directory": { "type": "string", "format": "path", "pathBase": "host" }
+      }
+    }
+  },
+  "root": {
+    "type": "group",
+    "settings": {
+      "user": { "type": "string", "mandatory": true, "doc": "Basic authentication user of the protected admin requests (pause, continue...)." },
+      "password": { "type": "string", "mandatory": true, "secret": true, "doc": "Basic authentication password of the protected admin requests." },
+      "response_cache": {
+        "type": "group",
+        "doc": "One response cache for all content encodings. Used when memory_bytes, filesystem_bytes or directory is set here (not only in overrides).",
+        "settings": {
+          "memory_bytes": { "$ref": "size", "default": 0, "doc": "Memory cache size; 0 disables it." },
+          "filesystem_bytes": { "$ref": "size", "default": 0, "doc": "Disk cache size; 0 disables it." },
+          "directory": { "type": "string", "default": "", "format": "path", "pathBase": "host", "doc": "Directory of the disk cache." }
+        }
+      },
+      "compressed_cache": { "$ref": "legacyCache", "doc": "Former cache of compressed responses; its directory is preferred over uncompressed_cache's." },
+      "uncompressed_cache": { "$ref": "legacyCache", "doc": "Former cache of uncompressed responses." },
+      "backend": {
+        "type": "group",
+        "doc": "Backend communication.",
+        "settings": {
+          "timeout": { "type": "int", "default": 600, "unit": "seconds", "doc": "Wait for a backend response." },
+          "threads": { "type": "int", "default": 20, "min": 1, "doc": "Backend I/O threads." },
+          "shutdown_grace_period": { "type": "int", "default": 10, "unit": "seconds", "doc": "Time an in-flight stream may finish at shutdown before it is aborted." },
+          "client_stall_timeout": { "type": "int", "default": 120, "unit": "seconds", "doc": "Time a client may leave a full response buffer unread before the backend exchange is aborted." },
+          "keepalive": {
+            "type": "group",
+            "doc": "Reuse of backend connections.",
+            "settings": {
+              "enabled": { "type": "bool", "default": true, "doc": "Keep backend connections open for the next request." },
+              "idle_timeout": { "type": "int", "default": 20, "unit": "seconds", "doc": "Time a pooled connection may stay idle; keep below the backend's keepalive.timeout." },
+              "max_idle_connections": { "type": "int", "default": 32, "min": 0, "doc": "Idle connections kept per backend; negative values mean 0." }
+            }
+          }
+        }
+      },
+      "overrides": { "type": "overrides", "doc": "Host specific cache sizes." }
+    }
+  }
+}

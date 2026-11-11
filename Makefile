@@ -95,6 +95,8 @@ install:
 	sed -e "s,@LD_PRELOAD@,LD_PRELOAD=$(JEMALLOC)," etc/smartmet-frontend.defaults.env.in > $(sysconfdir)/smartmet/smartmet-frontend.defaults.env
 	@mkdir -p $(libdir)/../lib/systemd/system
 	$(INSTALL_DATA) systemd/smartmet-frontend.service $(libdir)/../lib/systemd/system/
+	@mkdir -p $(datadir)/smartmet/config-schema
+	$(INSTALL_DATA) cnf/config-schema.json $(datadir)/smartmet/config-schema/plugins.frontend.json
 
 objdir:
 	@mkdir -p $(objdir)
