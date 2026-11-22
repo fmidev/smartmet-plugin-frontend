@@ -19,6 +19,7 @@ endif
 TEST_TARGETS += \
 	ChunkedBodyDecoderTest \
 	ResponseCacheTest \
+	BackendInfoResponseTest \
 	RunTests \
 	RunClusterTests \
 	RunLoadTest \
@@ -39,6 +40,7 @@ test: all
 	ok=true; \
 	./ChunkedBodyDecoderTest || ok=false; \
 	./ResponseCacheTest || ok=false; \
+	./BackendInfoResponseTest || ok=false; \
 	./RunTests || ok=false; \
 	./RunClusterTests || ok=false; \
 	$(MAKE) $(TEST_FINISH_TARGETS); \
@@ -101,6 +103,10 @@ ChunkedBodyDecoderTest: obj/ChunkedBodyDecoderTest.o obj/ChunkedBodyDecoder.o
 
 ResponseCacheTest: obj/ResponseCacheTest.o obj/ResponseCache.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) -lpthread
+
+BackendInfoResponseTest: obj/BackendInfoResponseTest.o obj/info/BackendInfoResponse.o \
+		obj/info/BackendInfoRec.o obj/info/BackendInfoFilter.o
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) -ljsoncpp -lpthread
 
 RunTests: obj/RunTests.o obj/TestHarness.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) -lpthread

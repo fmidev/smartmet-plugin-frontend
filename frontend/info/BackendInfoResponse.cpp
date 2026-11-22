@@ -101,7 +101,8 @@ try
       else
       {
         // Data are sorted and as result one can use std::set_intersection
-        //  to find common records
+        //  to find common records. The order is descending, and the comparison
+        //  must be the same as in the sort.
         std::vector<std::shared_ptr<BackendInfoRec>> tempRecords;
         const auto& currentRecords = response->records.at(producer);
         // Find common records between mergedRecords and currentRecords
@@ -112,7 +113,7 @@ try
           [](const std::shared_ptr<BackendInfoRec>& a,
              const std::shared_ptr<BackendInfoRec>& b)
           {
-            return *a < *b;
+            return *b < *a;
           });
         mergedRecords = std::move(tempRecords);
       }
