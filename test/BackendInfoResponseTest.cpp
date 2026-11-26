@@ -3,6 +3,7 @@
 #include "../frontend/info/BackendInfoFilter.h"
 #include "../frontend/info/BackendInfoRec.h"
 #include "../frontend/info/BackendInfoResponse.h"
+#include "../frontend/info/GridParametersInfoRec.h"
 #include <boost/test/included/unit_test.hpp>
 #include <json/json.h>
 #include <memory>
@@ -82,4 +83,21 @@ BOOST_AUTO_TEST_CASE(common_records_of_backends)
   // The newest is first
   BOOST_CHECK_EQUAL(records[0]->as_vector("iso")[1], "t2");
   BOOST_CHECK_EQUAL(records[1]->as_vector("iso")[1], "t1");
+}
+
+// A grid parameter record passes a filter without parameters
+
+BOOST_AUTO_TEST_CASE(grid_parameters_without_parameter_filter)
+{
+  Json::Value json;
+  json["Producer"] = "ECG";
+  json["FmiParameterName"] = "T-K";
+  json["FmiParameterId"] = 4;
+  json["NewbaseParameterName"] = "Temperature";
+  json["NewbaseParameterId"] = 4;
+  json["Description"] = "Temperature";
+  GridParametersInfoRec rec(json, "iso");
+
+  BOOST_CHECK(BackendInfoFilter()(rec));
+  BOOST_CHECK(BackendInfoFilter(std::string("ECG"))(rec));
 }

@@ -105,7 +105,7 @@ ResponseCacheTest: obj/ResponseCacheTest.o obj/ResponseCache.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) -lpthread
 
 BackendInfoResponseTest: obj/BackendInfoResponseTest.o obj/info/BackendInfoResponse.o \
-		obj/info/BackendInfoRec.o obj/info/BackendInfoFilter.o
+		obj/info/BackendInfoRec.o obj/info/BackendInfoFilter.o obj/info/GridParametersInfoRec.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) -ljsoncpp -lpthread
 
 RunTests: obj/RunTests.o obj/TestHarness.o
