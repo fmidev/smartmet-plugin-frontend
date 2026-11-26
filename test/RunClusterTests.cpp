@@ -21,9 +21,14 @@
 #include <boost/algorithm/string.hpp>
 #include <macgyver/AnsiEscapeCodes.h>
 #include <macgyver/Exception.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
@@ -726,6 +731,365 @@ bool test_api_catalog(int frontend_port)
   return ok && same && html && selector && served && forwarded;
 }
 
+// ----------------------------------------------------------------------
+/*!
+ * \brief A backend that ends its responses by closing the connection
+ *
+ * A smartmetd always frames its responses with Content-Length or chunked
+ * encoding, so a response whose body ends only when the backend closes needs a
+ * backend of our own. It announces itself to the frontend the way sputnik does,
+ * answering the discovery requests sent to the extra UDP listener of
+ * cnf/engines/sputnik/frontend_cluster.conf, and serves "/closetest": the ETag
+ * probe with a 204, the content with an ETag, no Content-Length and only part of
+ * the body before it closes - which is all a backend dying mid-response looks
+ * like when the body has no framing.
+ */
+// ----------------------------------------------------------------------
+
+const char* const close_backend_name = "test-backend-close";
+const int close_backend_udp_port = 31339;  // Listed in frontend_cluster.conf
+
+void put_varint(std::string& out, unsigned long value)
+{
+    while (value >= 0x80)
+    {
+        out += static_cast<char>((value & 0x7F) | 0x80);
+        value >>= 7;
+    }
+    out += static_cast<char>(value);
+}
+
+void put_varint_field(std::string& out, int field, unsigned long value)
+{
+    put_varint(out, static_cast<unsigned long>(field) << 3);
+    put_varint(out, value);
+}
+
+void put_bytes_field(std::string& out, int field, const std::string& value)
+{
+    put_varint(out, (static_cast<unsigned long>(field) << 3) | 2);
+    put_varint(out, value.size());
+    out += value;
+}
+
+/*!
+ * The sequence number (field 3) of a discovery request, or -1.
+ */
+long discovery_sequence(const std::string& message)
+{
+    std::size_t pos = 0;
+    auto varint = [&](unsigned long& value)
+    {
+        value = 0;
+        for (int shift = 0; pos < message.size() && shift < 64; shift += 7)
+        {
+            const auto byte = static_cast<unsigned char>(message[pos++]);
+            value |= static_cast<unsigned long>(byte & 0x7F) << shift;
+            if ((byte & 0x80) == 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    while (pos < message.size())
+    {
+        unsigned long key = 0;
+        unsigned long value = 0;
+        if (!varint(key))
+        {
+            return -1;
+        }
+        switch (key & 7)
+        {
+            case 0:
+                if (!varint(value))
+                {
+                    return -1;
+                }
+                if ((key >> 3) == 3)
+                {
+                    return static_cast<long>(value);
+                }
+                break;
+            case 2:
+                if (!varint(value))
+                {
+                    return -1;
+                }
+                pos += value;
+                break;
+            case 5:
+                pos += 4;
+                break;
+            default:
+                return -1;
+        }
+    }
+    return -1;
+}
+
+std::string discovery_reply(long sequence, int http_port)
+{
+    std::string host;
+    put_bytes_field(host, 1, "127.0.0.1");
+    put_varint_field(host, 2, static_cast<unsigned long>(http_port));
+    put_bytes_field(host, 3, "close-delimited test backend");
+    host += static_cast<char>((4 << 3) | 5);  // load, a float 0
+    host += std::string(4, '\0');
+    put_varint_field(host, 5, 0);  // throttle
+
+    std::string service;
+    put_bytes_field(service, 1, "/closetest");
+    put_varint_field(service, 2, 0);
+    put_varint_field(service, 4, 0);
+    put_varint_field(service, 5, 0);
+
+    std::string reply;
+    put_bytes_field(reply, 1, close_backend_name);
+    put_varint_field(reply, 2, 1);  // SERVICE_DISCOVERY_REPLY
+    put_varint_field(reply, 3, static_cast<unsigned long>(sequence));
+    put_bytes_field(reply, 4, host);
+    put_bytes_field(reply, 8, service);
+    return reply;
+}
+
+class CloseDelimitedBackend
+{
+ public:
+    CloseDelimitedBackend() = default;
+    CloseDelimitedBackend(const CloseDelimitedBackend& other) = delete;
+    CloseDelimitedBackend& operator=(const CloseDelimitedBackend& other) = delete;
+
+    ~CloseDelimitedBackend() { stop(); }
+
+    bool start()
+    {
+        itsTcp = socket(AF_INET, SOCK_STREAM, 0);
+        itsUdp = socket(AF_INET, SOCK_DGRAM, 0);
+        if (itsTcp < 0 || itsUdp < 0)
+        {
+            return false;
+        }
+
+        const int yes = 1;
+        setsockopt(itsUdp, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        address.sin_port = 0;
+        socklen_t length = sizeof(address);
+        if (bind(itsTcp, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 ||
+            listen(itsTcp, 16) != 0 ||
+            getsockname(itsTcp, reinterpret_cast<sockaddr*>(&address), &length) != 0)
+        {
+            return false;
+        }
+        itsHttpPort = ntohs(address.sin_port);
+
+        address.sin_port = htons(close_backend_udp_port);
+        if (bind(itsUdp, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0)
+        {
+            return false;
+        }
+
+        itsThread = std::thread([this] { run(); });
+        return true;
+    }
+
+    void stop()
+    {
+        itsStop = true;
+        if (itsThread.joinable())
+        {
+            itsThread.join();
+        }
+        if (itsTcp >= 0)
+        {
+            close(itsTcp);
+            itsTcp = -1;
+        }
+        if (itsUdp >= 0)
+        {
+            close(itsUdp);
+            itsUdp = -1;
+        }
+    }
+
+    // How many times the content was asked for, as opposed to the ETag probe
+    int contentRequests() const { return itsContentRequests; }
+
+    static const std::string& fullBody()
+    {
+        static const std::string body(4000, 'x');
+        return body;
+    }
+
+ private:
+    void run()
+    {
+        while (!itsStop)
+        {
+            pollfd fds[2] = {{itsUdp, POLLIN, 0}, {itsTcp, POLLIN, 0}};
+            if (poll(fds, 2, 100) <= 0)
+            {
+                continue;
+            }
+
+            if ((fds[0].revents & POLLIN) != 0)
+            {
+                answerDiscovery();
+            }
+            if ((fds[1].revents & POLLIN) != 0)
+            {
+                const int fd = accept(itsTcp, nullptr, nullptr);
+                if (fd >= 0)
+                {
+                    serve(fd);
+                    close(fd);
+                }
+            }
+        }
+    }
+
+    void answerDiscovery()
+    {
+        char buffer[4096];
+        sockaddr_in sender{};
+        socklen_t length = sizeof(sender);
+        const auto n = recvfrom(
+            itsUdp, buffer, sizeof(buffer), 0, reinterpret_cast<sockaddr*>(&sender), &length);
+        if (n <= 0)
+        {
+            return;
+        }
+
+        const long sequence = discovery_sequence(std::string(buffer, static_cast<std::size_t>(n)));
+        if (sequence < 0)
+        {
+            return;
+        }
+
+        const std::string reply = discovery_reply(sequence, itsHttpPort);
+        (void)sendto(itsUdp,
+                     reply.data(),
+                     reply.size(),
+                     0,
+                     reinterpret_cast<sockaddr*>(&sender),
+                     length);
+    }
+
+    void serve(int fd)
+    {
+        timeval timeout{5, 0};
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+
+        std::string request;
+        char buffer[4096];
+        while (request.find("\r\n\r\n") == std::string::npos)
+        {
+            const auto n = recv(fd, buffer, sizeof(buffer), 0);
+            if (n <= 0)
+            {
+                return;
+            }
+            request.append(buffer, static_cast<std::size_t>(n));
+        }
+
+        std::string response;
+        if (request.rfind("GET /closetest", 0) != 0)
+        {
+            response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        }
+        else if (ba::icontains(request, "\r\nX-Request-ETag:"))
+        {
+            response =
+                "HTTP/1.1 204 No Content\r\nETag: \"closetest\"\r\nConnection: close\r\n\r\n";
+        }
+        else
+        {
+            ++itsContentRequests;
+            // Only half of the body before the connection goes down
+            response =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nETag: \"closetest\"\r\n"
+                "Connection: close\r\n\r\n" +
+                fullBody().substr(0, fullBody().size() / 2);
+        }
+
+        std::size_t sent = 0;
+        while (sent < response.size())
+        {
+            const auto n = send(fd, response.data() + sent, response.size() - sent, MSG_NOSIGNAL);
+            if (n <= 0)
+            {
+                return;
+            }
+            sent += static_cast<std::size_t>(n);
+        }
+    }
+
+    int itsTcp = -1;
+    int itsUdp = -1;
+    int itsHttpPort = 0;
+    std::atomic<bool> itsStop{false};
+    std::atomic<int> itsContentRequests{0};
+    std::thread itsThread;
+};
+
+/*!
+ * \brief A response whose end is only the backend closing is not cached
+ *
+ * Without Content-Length or chunked framing a body cut short by the backend
+ * going down cannot be told from a complete one, so caching it would serve the
+ * truncated body to everybody asking for the same ETag afterwards.
+ */
+bool test_close_delimited_response_is_not_cached(int frontend_port)
+{
+    const std::string name = "a close-delimited response is not cached";
+
+    CloseDelimitedBackend backend;
+    if (!backend.start())
+    {
+        report(name, false, "could not start the close-delimited backend");
+        return false;
+    }
+
+    // Wait for sputnik to pick it up
+    bool known = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (!known && std::chrono::steady_clock::now() < deadline)
+    {
+        known = get(frontend_port, "/admin?what=backends&service=closetest")
+                    .find(close_backend_name) != std::string::npos;
+        if (!known)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        }
+    }
+    if (!known)
+    {
+        report(name, false, "the frontend never learned of the close-delimited backend");
+        return false;
+    }
+
+    const std::string first = get(frontend_port, "/closetest");
+    const std::string second = get(frontend_port, "/closetest");
+    const int asked = backend.contentRequests();
+
+    backend.stop();
+
+    const bool ok =
+        http_status_code(first) == 200 && http_status_code(second) == 200 && asked == 2;
+    report(name,
+           ok,
+           "the backend was asked for the content " + std::to_string(asked) +
+               " times for 2 requests, statuses " + std::to_string(http_status_code(first)) +
+               " and " + std::to_string(http_status_code(second)));
+    return ok;
+}
+
 bool wait_for_all_backends(int frontend_port, int max_wait_seconds = 60)
 {
     Traffic ignored;
@@ -780,6 +1144,8 @@ int main()
 
         ok = wait_for_all_backends(frontend_port) && ok;
         ok = test_api_catalog(frontend_port) && ok;
+
+        ok = test_close_delimited_response_is_not_cached(frontend_port) && ok;
 
         ok = test_small_response_is_not_delayed(frontend_port) && ok;
 

@@ -807,7 +807,10 @@ void LowLatencyGatewayStreamer::storeInCacheIfEligible()
 {
   // Call caching functionality here using the backend buffering thread
   // We do not want to accidentally block any server threads
-  if (itsResponseIsCacheable && !itsCachedContent.empty() && !itsHasTimedOut)
+  // A body that ends only when the backend closes cannot be told apart from one
+  // cut short by the backend going down, so it is never cached.
+  if (itsResponseIsCacheable && itsBodyFraming != BodyFraming::UNTIL_CLOSE &&
+      !itsCachedContent.empty() && !itsHasTimedOut)
   {
     auto& cache = itsProxy->getCache();
     cache.insertCachedBuffer(itsBackendMetadata.etag,
