@@ -2,7 +2,7 @@
 %define SPECNAME smartmet-plugin-%{DIRNAME}
 Summary: SmartMet frontend plugin
 Name: %{SPECNAME}
-Version: 26.11.13
+Version: 26.12.2
 Release: 1%{?dist}.fmi
 License: MIT
 Group: SmartMet/Plugins
@@ -23,20 +23,20 @@ BuildRequires: rpm-build
 BuildRequires: gcc-c++
 BuildRequires: make
 BuildRequires: %{smartmet_boost}-devel
-BuildRequires: smartmet-library-timeseries-devel >= 26.10.16
-BuildRequires: smartmet-library-spine-devel >= 26.11.11
+BuildRequires: smartmet-library-timeseries-devel >= 26.12.2
+BuildRequires: smartmet-library-spine-devel >= 26.12.2
 BuildRequires: smartmet-library-grid-files-devel >= 26.10.16
 BuildRequires: smartmet-engine-sputnik-devel >= 26.10.16
 BuildRequires: gdal312-devel
 BuildRequires: jsoncpp-devel
-BuildRequires: smartmet-library-macgyver-devel >= 26.10.16
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.2
 BuildRequires: jemalloc
-Requires: smartmet-library-macgyver >= 26.10.17
+Requires: smartmet-library-macgyver >= 26.12.2
 Requires: smartmet-server >= 26.10.17
 Requires: smartmet-engine-sputnik >= 26.10.16
-Requires: smartmet-library-spine >= 26.11.11
+Requires: smartmet-library-spine >= 26.12.2
 Requires: smartmet-swagger-ui
-Requires: smartmet-library-timeseries >= 26.10.16
+Requires: smartmet-library-timeseries >= 26.12.2
 Requires: smartmet-library-grid-files >= 26.10.17
 Requires: jsoncpp
 Requires: jemalloc
@@ -51,13 +51,13 @@ Requires(post): systemd
 Requires(postun): systemd
 %endif
 
-#TestRequires: smartmet-library-macgyver-devel >= 26.10.16
-#TestRequires: smartmet-library-spine-devel >= 26.11.11
-#TestRequires: smartmet-library-spine >= 26.11.11
+#TestRequires: smartmet-library-macgyver-devel >= 26.12.2
+#TestRequires: smartmet-library-spine-devel >= 26.12.2
+#TestRequires: smartmet-library-spine >= 26.12.2
 #TestRequires: smartmet-engine-querydata
 #TestRequires: smartmet-engine-gis
 #TestRequires: smartmet-engine-geonames
-#TestRequires: smartmet-engine-observation
+#TestRequires: smartmet-engine-observation >= 26.12.2
 #TestRequires: smartmet-engine-avi
 #TestRequires: smartmet-plugin-edr
 #TestRequires: smartmet-plugin-backend
@@ -102,6 +102,10 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Wed Dec 2 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.2-1.fmi
+- Fixed the summary of backend info when the backends have different records
+- Grid parameter info records pass a filter without parameters
+
 * Fri Nov 13 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.11.13-1.fmi
 - Include cleanup: files include what they use, unnecessary includes removed. No functional changes
 
