@@ -2,7 +2,7 @@
 %define SPECNAME smartmet-plugin-%{DIRNAME}
 Summary: SmartMet frontend plugin
 Name: %{SPECNAME}
-Version: 26.12.2
+Version: 26.12.3
 Release: 1%{?dist}.fmi
 License: MIT
 Group: SmartMet/Plugins
@@ -23,21 +23,21 @@ BuildRequires: rpm-build
 BuildRequires: gcc-c++
 BuildRequires: make
 BuildRequires: %{smartmet_boost}-devel
-BuildRequires: smartmet-library-timeseries-devel >= 26.12.2
-BuildRequires: smartmet-library-spine-devel >= 26.12.2
-BuildRequires: smartmet-library-grid-files-devel >= 26.10.16
-BuildRequires: smartmet-engine-sputnik-devel >= 26.10.16
+BuildRequires: smartmet-library-timeseries-devel >= 26.12.3
+BuildRequires: smartmet-library-spine-devel >= 26.12.3
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.3
+BuildRequires: smartmet-engine-sputnik-devel >= 26.12.3
 BuildRequires: gdal312-devel
 BuildRequires: jsoncpp-devel
-BuildRequires: smartmet-library-macgyver-devel >= 26.12.2
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
 BuildRequires: jemalloc
-Requires: smartmet-library-macgyver >= 26.12.2
-Requires: smartmet-server >= 26.10.17
-Requires: smartmet-engine-sputnik >= 26.10.16
-Requires: smartmet-library-spine >= 26.12.2
+Requires: smartmet-library-macgyver >= 26.12.3
+Requires: smartmet-server >= 26.12.3
+Requires: smartmet-engine-sputnik >= 26.12.3
+Requires: smartmet-library-spine >= 26.12.3
 Requires: smartmet-swagger-ui
-Requires: smartmet-library-timeseries >= 26.12.2
-Requires: smartmet-library-grid-files >= 26.10.17
+Requires: smartmet-library-timeseries >= 26.12.3
+Requires: smartmet-library-grid-files >= 26.12.3
 Requires: jsoncpp
 Requires: jemalloc
 %if 0%{rhel} >= 7
@@ -51,17 +51,17 @@ Requires(post): systemd
 Requires(postun): systemd
 %endif
 
-#TestRequires: smartmet-library-macgyver-devel >= 26.12.2
-#TestRequires: smartmet-library-spine-devel >= 26.12.2
-#TestRequires: smartmet-library-spine >= 26.12.2
-#TestRequires: smartmet-engine-querydata
-#TestRequires: smartmet-engine-gis
-#TestRequires: smartmet-engine-geonames
-#TestRequires: smartmet-engine-observation >= 26.12.2
-#TestRequires: smartmet-engine-avi
-#TestRequires: smartmet-plugin-edr
-#TestRequires: smartmet-plugin-backend
-#TestRequires: smartmet-plugin-frontend
+#TestRequires: smartmet-library-macgyver-devel >= 26.12.3
+#TestRequires: smartmet-library-spine-devel >= 26.12.3
+#TestRequires: smartmet-library-spine >= 26.12.3
+#TestRequires: smartmet-engine-querydata >= 26.12.3
+#TestRequires: smartmet-engine-gis >= 26.12.3
+#TestRequires: smartmet-engine-geonames >= 26.12.3-2
+#TestRequires: smartmet-engine-observation >= 26.12.3
+#TestRequires: smartmet-engine-avi >= 26.12.3
+#TestRequires: smartmet-plugin-edr >= 26.12.3
+#TestRequires: smartmet-plugin-backend >= 26.12.3
+#TestRequires: smartmet-plugin-frontend >= 26.12.3
 #TestRequires: smartmet-test-data
 #TestRequires: smartmet-test-db
 #TestRequires: %{smartmet_boost}-devel
@@ -103,6 +103,9 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-1.fmi
+- Repackaged due to the ABI change of the date library in macgyver
+
 * Wed Dec 2 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.2-1.fmi
 - Fixed the summary of backend info when the backends have different records
 - Grid parameter info records pass a filter without parameters
