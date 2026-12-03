@@ -70,6 +70,7 @@ Requires(postun): systemd
 #TestRequires: dtl
 #TestRequires: make
 #TestRequires: iproute
+#TestRequires: jsoncpp-devel
 
 Provides: %{SPECNAME}
 Obsoletes: smartmet-brainstorm-frontend < 16.11.1
