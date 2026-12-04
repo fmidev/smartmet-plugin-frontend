@@ -2,8 +2,8 @@
 %define SPECNAME smartmet-plugin-%{DIRNAME}
 Summary: SmartMet frontend plugin
 Name: %{SPECNAME}
-Version: 26.12.3
-Release: 2%{?dist}.fmi
+Version: 26.12.4
+Release: 1%{?dist}.fmi
 License: MIT
 Group: SmartMet/Plugins
 URL: https://github.com/fmidev/smartmet-plugin-frontend
@@ -25,7 +25,7 @@ BuildRequires: make
 BuildRequires: %{smartmet_boost}-devel
 BuildRequires: smartmet-library-timeseries-devel >= 26.12.3
 BuildRequires: smartmet-library-spine-devel >= 26.12.3
-BuildRequires: smartmet-library-grid-files-devel >= 26.12.3
+BuildRequires: smartmet-library-grid-files-devel >= 26.12.4
 BuildRequires: smartmet-engine-sputnik-devel >= 26.12.3
 BuildRequires: gdal312-devel
 BuildRequires: jsoncpp-devel
@@ -37,7 +37,7 @@ Requires: smartmet-engine-sputnik >= 26.12.3
 Requires: smartmet-library-spine >= 26.12.3
 Requires: smartmet-swagger-ui
 Requires: smartmet-library-timeseries >= 26.12.3
-Requires: smartmet-library-grid-files >= 26.12.3
+Requires: smartmet-library-grid-files >= 26.12.4
 Requires: jsoncpp
 Requires: jemalloc
 %if 0%{rhel} >= 7
@@ -103,6 +103,9 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-1.fmi
+- Repackaged due to grid-files ABI changes
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-2.fmi
 - Do not cache responses whose body ends only when the backend closes the connection
 
