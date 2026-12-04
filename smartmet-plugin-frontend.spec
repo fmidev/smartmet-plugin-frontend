@@ -3,7 +3,7 @@
 Summary: SmartMet frontend plugin
 Name: %{SPECNAME}
 Version: 26.12.4
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: SmartMet/Plugins
 URL: https://github.com/fmidev/smartmet-plugin-frontend
@@ -100,9 +100,14 @@ rm -rf $RPM_BUILD_ROOT
 %config(noreplace) %{_sysconfdir}/smartmet/smartmet-frontend.env
 %{_sysconfdir}/smartmet/smartmet-frontend.defaults.env
 %{_unitdir}/smartmet-frontend.service
+%dir %{_datadir}/smartmet/config-schema
+%{_datadir}/smartmet/config-schema/plugins.frontend.json
 
 
 %changelog
+* Fri Dec 04 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-2.fmi
+- Added a schema of the configuration settings, installed as /usr/share/smartmet/config-schema/plugins.frontend.json
+
 * Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-1.fmi
 - Repackaged due to grid-files ABI changes
 
