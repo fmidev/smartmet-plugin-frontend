@@ -1181,6 +1181,14 @@ void LowLatencyGatewayStreamer::readCacheResponse(const boost::system::error_cod
           // client connection for, exactly like any other plugin response.
           itsCompleteResponse = std::make_unique<Spine::HTTP::Response>(
               buildCacheResponse(itsOriginalRequest, response_buffer, metadata));
+
+          // The cache does not store these, but the probe response has the current ones
+          for (const auto* name : {"Link", "Content-Disposition", "Content-Language"})
+          {
+            auto header = responsePtr->getHeader(name);
+            if (header)
+              itsCompleteResponse->setHeader(name, *header);
+          }
           itsHeadReady = true;
           itsHeadReadyEvent.notify_all();
 
