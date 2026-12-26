@@ -361,8 +361,7 @@ void Plugin::requestNoMatchInfo(Spine::Reactor& theReactor,
     }
 
     // Randomly select a backend from the list
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
+    thread_local std::mt19937 gen(std::random_device{}());
     std::uniform_int_distribution<> dis(0, backendList.size() - 1);
     auto it = backendList.begin();
     std::advance(it, dis(gen));
@@ -384,7 +383,13 @@ void Plugin::requestNoMatchInfo(Spine::Reactor& theReactor,
     if (proxyStatus != Proxy::ProxyStatus::PROXY_SUCCESS)
     {
       theResponse.setStatus(Spine::HTTP::Status::bad_gateway);
-      theResponse.setContent("Failed to forward request to backend: " + backendHost + ":" + std::to_string(backendPort));
+      theResponse.setContent("Failed to forward the request to a backend");
+      std::cout << fmt::format("{} Failed to forward info request {} to backend {}:{}",
+                               Spine::log_time_str(),
+                               infoRequestName,
+                               backend.get<0>(),
+                               backendPort)
+                << std::endl;
     }
   }
   catch (...)
