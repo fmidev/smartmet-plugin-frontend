@@ -234,9 +234,19 @@ void Proxy::shutdown()
                          itsShutdownGracePeriodInSeconds)
                   << std::endl;
 
+        // The streamers must be aborted and released without holding the lock. If the last
+        // reference to a streamer is the one here, its destructor calls registerStreamerStop(),
+        // which takes the lock and modifies the vector.
+        std::vector<std::shared_ptr<LowLatencyGatewayStreamer>> streamers;
         for (const auto& weakStreamer : itsActiveStreamers)
           if (auto streamer = weakStreamer.lock())
-            streamer->abortForShutdown();
+            streamers.push_back(std::move(streamer));
+
+        lock.unlock();
+        for (const auto& streamer : streamers)
+          streamer->abortForShutdown();
+        streamers.clear();
+        lock.lock();
 
         const int settleSteps = std::max(1, postAbortSettleSeconds) * 1000 / stepMillis;
         steps = 0;
